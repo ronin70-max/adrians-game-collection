@@ -1,1 +1,10 @@
-Adrian's Game Collection Version 5: Filter nach System, Genre, Status und Bewertung sowie Sortierung. Vor dem Update in der bestehenden iPhone-App eine Sicherung exportieren. Dann alle Dateien aus diesem Paket auf GitHub im Repository ronin70-max/adrians-game-collection im Branch main ersetzen und Commit changes klicken. Bestehende lokale Spiele bleiben bei gleicher App/Webadresse normalerweise erhalten. Die Barcodesuche bleibt unverändert.
+Adrian's Game Collection Version 6.1
+
+1. Vorher in der installierten iPhone-App eine Sicherung exportieren.
+2. Nur index.html und sw.js aus diesem Paket im GitHub-Repository ronin70-max/adrians-game-collection auf main ersetzen und Commit changes waehlen.
+3. Manifest und Icons unveraendert lassen.
+4. Nach dem Pages-Deployment Safari neu laden und die installierte App erneut oeffnen.
+
+Neue Suche: zuerst LaunchBox-Coveruebersicht mit exakter Titel-/Systemzuordnung und regionalen Boxfront-Bildern. Alternative Wikimedia-Suche fuer weitere, nicht verifizierte Bilder. Das Datenprojekt Denarmo/launchbox-covers ist inoffiziell und kann sich aendern. LaunchBox-Bilddaten haben eigene Rechte; Original vs. rekonstruiert ist im verwendeten Index nicht je Bild gekennzeichnet. Keine Garantie fuer jede Konsole/Region oder fuer CORS-Bilddownload.
+
+Der lokale Speicherschluessel adrian_games_v1 bleibt unveraendert.
