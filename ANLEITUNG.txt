@@ -1,0 +1,10 @@
+Adrian's Game Collection - iPhone-Web-App
+
+1. Alle Dateien dieses ZIP-Archivs entpacken und gemeinsam ins Stammverzeichnis eines GitHub-Repositorys hochladen.
+2. GitHub: Settings > Pages > Deploy from a branch > main > /(root) > Save.
+3. Die von GitHub Pages angezeigte HTTPS-Adresse in Safari auf dem iPhone oeffnen.
+4. Teilen > Zum Home-Bildschirm > Als Web-App oeffnen > Hinzufuegen.
+5. Testspiel erfassen, App schliessen, erneut oeffnen und Speicherung pruefen.
+6. Regelmaessig Sicherung exportieren.
+
+ACHTUNG: GitHub Pages ist oeffentlich erreichbar. Die App enthaelt keinen Login. Die Spielesammlung wird jedoch nur lokal im Browser gespeichert und nicht ins Repository hochgeladen. Browserdaten loeschen oder App entfernen kann zum Datenverlust fuehren.
