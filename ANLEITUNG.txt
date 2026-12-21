@@ -1,9 +1,1 @@
-Adrian's Game Collection V4
-
-UPDATE: In GitHub ronin70-max/adrians-game-collection alle fuenf Web-App-Dateien (index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png) im Hauptverzeichnis ersetzen. GitHub Pages aktualisiert sich automatisch.
-
-WICHTIG: Die Daten bleiben beim Update normalerweise erhalten, solange dieselbe Webadresse und dieselbe installierte App verwendet werden. VORHER in der bestehenden App eine Sicherung exportieren.
-
-NEU: Titelsuche ueber Wikipedia und Barcodesuche ueber UPCitemdb (Onlinezugang noetig). API-Ergebnisse sind Vorschlaege, keine garantierten Coverbilder oder korrekten Konsolenversionen. Scannen benoetigt BarcodeDetector-Unterstuetzung; auf iPhone eventuell nicht verfuegbar. Barcode kann manuell eingegeben werden.
-
-GitHub Pages ist oeffentlich; die Spielesammlung wird lokal auf dem iPhone gespeichert.
+Adrian's Game Collection Version 5: Filter nach System, Genre, Status und Bewertung sowie Sortierung. Vor dem Update in der bestehenden iPhone-App eine Sicherung exportieren. Dann alle Dateien aus diesem Paket auf GitHub im Repository ronin70-max/adrians-game-collection im Branch main ersetzen und Commit changes klicken. Bestehende lokale Spiele bleiben bei gleicher App/Webadresse normalerweise erhalten. Die Barcodesuche bleibt unverändert.
