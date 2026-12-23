@@ -83,8 +83,43 @@ function csvSafe(value){let v=String(value??'');if(/^[=+@-]/.test(v))v="'"+v;ret
 function catalogRows(){return catalogGames().map(g=>catalogColumns.map(([key])=>key==='gameModes'?getModes(g).join(', '):key==='youtubeLinks'?getVideoLinks(g).join(' | '):(g[key]??'')))}
 function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),20000)}
 $('catalogCSV').onclick=()=>{const rows=[catalogColumns.map(x=>x[1]),...catalogRows()];const csv='\ufeff'+rows.map(r=>r.map(csvSafe).join(';')).join('\r\n');saveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'adrian-spieleliste.csv')};
-async function loadXLSX(){if(window.XLSX)return true;return new Promise(ok=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';t.onload=()=>ok(!!window.XLSX);t.onerror=()=>ok(false);document.head.append(t)})}
-$('catalogXLSX').onclick=async()=>{const b=$('catalogXLSX');b.disabled=true;b.textContent='Excel wird vorbereitet …';try{if(!await loadXLSX())throw Error('Bibliothek nicht erreichbar');const rows=[catalogColumns.map(x=>x[1]),...catalogRows()];const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=catalogColumns.map(([key])=>({wch:key==='title'?36:key==='notes'||key==='youtubeLinks'?48:key==='image'?55:22}));XLSX.utils.book_append_sheet(wb,ws,'Spiele');XLSX.writeFile(wb,'adrian-spieleliste.xlsx')}catch(e){notify('Excel-Export benötigt Internet zum Laden der XLSX-Bibliothek. CSV funktioniert auch offline.')}finally{b.disabled=false;b.textContent='Excel (XLSX)'}};
+  // XLSX export without network dependencies. ZIP STORE + Office Open XML.
+  function xlsxExport(rows){
+    const enc=new TextEncoder();
+    const xml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+    const col=n=>{let out='';for(n++;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out};
+    const sheetRows=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{
+      // Excel cells have a 32,767 character limit. Cover images remain in JSON backups.
+      const v=String(value??'').slice(0,32767);
+      return '<c r="'+col(j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+    }).join('')+'</row>').join('');
+    const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+sheetRows+'</sheetData></worksheet>';
+    const files=[
+      ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+      ['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Spiele" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
+      ['xl/worksheets/sheet1.xml',sheet]
+    ];
+    const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+    const crc=data=>{let c=0xffffffff;for(const byte of data)c=crcTable[(c^byte)&255]^(c>>>8);return(c^0xffffffff)>>>0};
+    const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+    const chunks=[],central=[];let offset=0;
+    for(const [name,text] of files){
+      const path=enc.encode(name),data=enc.encode(text),sum=crc(data);
+      const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(sum),...u32(data.length),...u32(data.length),...u16(path.length),...u16(0),...path]);
+      chunks.push(local,data);
+      central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(sum),...u32(data.length),...u32(data.length),...u16(path.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...path]));
+      offset+=local.length+data.length;
+    }
+    const centralSize=central.reduce((n,x)=>n+x.length,0);
+    return new Blob([...chunks,...central,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(centralSize),...u32(offset),...u16(0)])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  $('catalogXLSX').onclick=()=>{const b=$('catalogXLSX');b.disabled=true;b.textContent='Excel wird vorbereitet …';try{
+    const rows=[catalogColumns.map(x=>x[1]),...catalogRows()];
+    saveBlob(xlsxExport(rows),'adrian-spieleliste.xlsx');
+    notify('Excel-Datei erstellt. Falls kein Download erscheint, prüfe die Downloads in Safari.');
+  }catch(e){notify('Excel-Export fehlgeschlagen: '+(e?.message||'Unbekannter Fehler'))}finally{b.disabled=false;b.textContent='Excel (XLSX)'}};
 function escapeCatalog(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function safeImage(src){const x=String(src||'');return x.startsWith('data:image/')||/^https:\/\//i.test(x)?x:''}
 function printCatalog(){const list=catalogGames();if(!list.length){notify('Keine Spiele zum Exportieren vorhanden.');return}const style=$('catalogStyle').value;const cards=list.map(g=>{const fields=catalogColumns.filter(([k])=>k!=='title'&&k!=='image').map(([k,l])=>'<div><b>'+escapeCatalog(l)+':</b> '+escapeCatalog(k==='gameModes'?getModes(g).join(', '):k==='youtubeLinks'?getVideoLinks(g).join(' | '):(g[k]??''))+'</div>').join('');const image=safeImage(g.image);return '<article class="game"><div class="cover">'+(image?'<img src="'+escapeCatalog(image)+'" alt="Cover">':'Kein Cover')+'</div><div class="info"><h2>'+escapeCatalog(g.title)+'</h2>'+fields+'</div></article>'}).join('');const html='<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adrians Spielekatalog</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12px -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:0;background:'+(style==='gaming'?'#10172a':'#fff')+';color:'+(style==='gaming'?'#f2f5ff':'#17202f')+'}header{padding:14px 4px;border-bottom:2px solid #4b7bdf}h1{font-size:24px;margin:0}.game{display:flex;gap:15px;padding:13px 4px;border-bottom:1px solid #9996;break-inside:avoid;page-break-inside:avoid}.cover{width:120px;min-width:120px;min-height:110px;display:flex;align-items:center;justify-content:center;color:#888}.cover img{max-width:120px;max-height:175px;width:auto;height:auto;object-fit:contain}.info{min-width:0;overflow-wrap:anywhere;flex:1}.info h2{font-size:17px;margin:0 0 8px;color:'+(style==='gaming'?'#75b7ff':'#204b9a')+'}.info div{margin:3px 0;white-space:pre-wrap}body.gaming .game{background:#1c2941;border-radius:8px;margin:8px 0;padding:13px} @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}} </style></head><body class="'+style+'"><header><h1>🎮 Adrian\'s Game Collection</h1><p>'+list.length+' Spiele · '+new Date().toLocaleDateString('de-CH')+'</p></header>'+cards+'</body></html>';const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob);const win=window.open(url,'_blank');if(!win){notify('Bitte Pop-ups für den Katalog erlauben und erneut versuchen.');URL.revokeObjectURL(url);return}notify('Katalog geöffnet. Im neuen Fenster Drucken bzw. als PDF sichern wählen.');setTimeout(()=>URL.revokeObjectURL(url),60000)}
